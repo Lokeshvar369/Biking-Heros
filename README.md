@@ -24,12 +24,14 @@ npm start
 
 ## Structure
 ```text
-biking-heros/
+Biking_Heros_Website/
 ├── app/
 │   ├── components/
-│   ├── pages/
 │   ├── hooks/
+│   ├── pages/
+│   ├── routes/
 │   ├── services/
+│   └── theme/
 │   ├── utils/
 │   ├── constants/
 │   ├── App.jsx
@@ -39,9 +41,11 @@ biking-heros/
 │   ├── routes/
 │   ├── controllers/
 │   ├── middleware/
-│   ├── html.js          # Generates the browser entry document
+│   ├── html.js         # Generates the browser entry document
 │   └── server.js
-├── public/assets/      # Add original ride photographs here
+├── public
+│   ├── assets/         # Add original ride photographs here
+│   └──bhicon.ico
 ├── build.js
 └── package.json
 ```
