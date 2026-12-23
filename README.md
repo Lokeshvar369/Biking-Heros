@@ -31,7 +31,7 @@ Biking_Heros_Website/
 │   ├── pages/
 │   ├── routes/
 │   ├── services/
-│   └── theme/
+│   ├──  theme/
 │   ├── utils/
 │   ├── constants/
 │   ├── App.jsx
