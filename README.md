@@ -1,4 +1,5 @@
-# BIKING HEROS — React + Node.js (no Vite, no source HTML/CSS files)
+# BIKING HEROS #
+Official Site for Biking Heros
 
 This project uses React 18, Chakra UI v2, Express, and esbuild. Vite has been removed. All application UI and styling are authored in React/JSX and the Chakra theme. There is no hand-maintained HTML or CSS file in the source project.
 
