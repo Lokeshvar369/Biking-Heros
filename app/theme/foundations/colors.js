@@ -9,6 +9,7 @@ const colors = {
     dark: "#111111",
     surface: "#171717",
     surfaceLight: "#202020",
+    transparent: "transparent"
   },
 
   background: {

@@ -8,11 +8,29 @@ const links = [
   ["Gallery", "/gallery"],
 ];
 
+const joinUsBtn = {
+  bg: "brand.transparent",
+  color: "white",
+  border: "1px solid",
+  borderColor: "brand.white",
+  borderRadius: "24px",
+  px: "12px",
+  py: "12px",
+  fontSize: "15px",
+  fontWeight: "semibold",
+  letterSpacing: ".12em",
+  _hover: {
+    bg: "brand.red",
+    borderColor: "brand.red",
+    color: "brand.white",
+  },
+};
+
 export const Header = () => {
   return (
     <Flex
       as="header"
-      position="absolute"
+      position="sticky"
       top="0"
       left="0"
       right="0"
@@ -59,15 +77,7 @@ export const Header = () => {
       <Link
         as={RouterLink}
         to="/community"
-        border="1px solid"
-        borderRadius="24px"
-        borderColor="brand.red"
-        px="18px"
-        py="12px"
-        fontSize="11px"
-        letterSpacing=".14em"
-        textTransform="uppercase"
-        _hover={{ bg: "brand.red" }}
+        {...joinUsBtn}
       >
         Join the Tribe ↗
       </Link>
