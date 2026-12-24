@@ -3,22 +3,22 @@ export const Community = () => {
   return (
     <Box
       as="section"
-      className="join"
-      px="8vw"
-      py={{ base: "75px", md: "100px" }}
+      className="community  "
+      px={{ base: "6vw", md: "8vw" }}
+      py={{ base: "75px", md: "105px" }}
       textAlign="center"
       bgGradient="linear(to-r,#0b0b0b,#171111)"
       borderTop="1px solid"
       borderBottom="1px solid"
       borderColor="brand.line"
     >
-      <Text color="brand.red" fontSize="10px" letterSpacing=".25em">
+      <Text color="brand.red" fontSize="18px" letterSpacing=".25em">
         Your people are out there
       </Text>
       <Heading
         fontSize={{ base: "42px", md: "7vw", lg: "88px" }}
-        letterSpacing="-.07em"
-        lineHeight=".9"
+        letterSpacing="2px"
+        lineHeight="100%"
         my="18px"
       >
         THE ROAD IS BETTER

@@ -1,28 +1,44 @@
 import { Box, Button, Heading, Text, VStack, HStack } from "@chakra-ui/react";
-const btn = {
+const primarybtn = {
   bg: "brand.red",
   color: "white",
   border: "1px solid",
   borderColor: "brand.red",
-  borderRadius: 0,
+  borderRadius: "24px",
   px: "23px",
   py: "25px",
-  fontSize: "11px",
+  fontSize: "18px",
   letterSpacing: ".12em",
-  textTransform: "uppercase",
-  fontWeight: "800",
+  _hover: {
+    bg: "brand.transparent",
+    borderColor: "brand.white",
+    color: "brand.white",
+  },
+};
+
+const secondarybtn = {
+  bg: "brand.transparent",
+  color: "white",
+  border: "1px solid",
+  borderColor: "brand.white",
+  borderRadius: "24px",
+  px: "23px",
+  py: "25px",
+  fontSize: "18px",
+  letterSpacing: ".12em",
   _hover: {
     bg: "brand.red",
     borderColor: "brand.red",
     color: "brand.white",
   },
 };
+
 export const Home = () => {
   return (
     <Box
       className="homepage"
       as="section"
-      minH={{ base: "690px", md: "760px" }}
+      minH={{ base: "", md: "760px" }}
       h="100vh"
       maxH="950px"
       position="relative"
@@ -42,49 +58,35 @@ export const Home = () => {
         maxW="850px"
       >
         <Text
-          color="brand.yellow"
-          fontSize="11px"
-          letterSpacing=".3em"
-          textTransform="uppercase"
-          fontWeight="800"
+          color="brand.red"
+          fontSize="18px"
+          letterSpacing="2px"
+          fontWeight="semibold"
+          pl="5px"
         >
           The road is our playground · Est. by riders
         </Text>
-        <Heading
+
+        <Text
+          as="h1"
           fontSize={{ base: "65px", sm: "10vw", md: "10vw", xl: "138px" }}
           lineHeight=".84"
-          letterSpacing="-.075em"
           my="24px"
           fontWeight="950"
         >
           RIDE SAFE.
-          <Text as="span" display="block" color="brand.red">
-            STAY SAFE.
-          </Text>
-        </Heading>
+          <Text color="brand.red">STAY SAFE.</Text>
+        </Text>
+
         <Text maxW="520px" color="#d1d1d1" lineHeight="1.7" fontSize="16px">
           Not just a riding club. A brotherhood built on open roads, shared
           stories and the freedom to go further.
         </Text>
         <HStack mt="32px" spacing="14px" flexWrap="wrap">
-          <Button
-            as="a"
-            href="#about"
-            {...btn}
-            bg="transparent"
-            borderColor="whiteAlpha.500"
-            borderRadius="24px"
-          >
+          <Button href="#about" {...primarybtn}>
             Explore Our Rides
           </Button>
-          <Button
-            as="a"
-            href="#about"
-            {...btn}
-            bg="transparent"
-            borderColor="whiteAlpha.500"
-            borderRadius="24px"
-          >
+          <Button href="#about" {...secondarybtn}>
             Discover the tribe
           </Button>
         </HStack>
@@ -95,15 +97,15 @@ export const Home = () => {
         right="7vw"
         bottom="115px"
         zIndex={1}
-        writingMode="vertical-rl"
+        style={{ writingMode: "vertical-rl" }}
         color="whiteAlpha.600"
-        fontSize="10px"
+        fontSize="12px"
         letterSpacing=".25em"
       >
         Ride together · Go further · Stay wild
       </Text>
     </Box>
   );
-}
+};
 
 export default Home;
