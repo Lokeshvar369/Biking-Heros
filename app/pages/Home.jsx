@@ -12,13 +12,13 @@ const primarybtn = {
   _hover: {
     bg: "brand.transparent",
     borderColor: "brand.white",
-    color: "brand.white",
+    color: "brand.red",
   },
 };
 
 const secondarybtn = {
   bg: "brand.transparent",
-  color: "white",
+  color: "brand.red",
   border: "1px solid",
   borderColor: "brand.white",
   borderRadius: "24px",
@@ -38,14 +38,10 @@ export const Home = () => {
     <Box
       className="homepage"
       as="section"
-      minH={{ base: "", md: "760px" }}
-      h="100vh"
-      maxH="950px"
       position="relative"
       display="flex"
       alignItems="flex-end"
-      px={{ base: "6vw", md: "8vw" }}
-      pb={{ base: "85px", md: "105px" }}
+      px={"6vw"}
       bgImage="linear-gradient(90deg,rgba(0,0,0,.83),rgba(0,0,0,.2) 68%),linear-gradient(0deg,#090909 0%,transparent 55%),url('/assets/IMG_20251209_075944267.jpg')"
       bgPosition={{ base: "58% center", md: "center 48%" }}
       bgSize="cover"

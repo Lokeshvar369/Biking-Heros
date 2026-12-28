@@ -32,8 +32,7 @@ export const Rides = () => {
     <Box
       as="section"
       className="rides"
-      px={{ base: "6vw", md: "8vw" }}
-      py={{ base: "75px", md: "105px" }}
+      px={"6vw"}
     >
       <SectionHeading
         kicker="Pick your next horizon"

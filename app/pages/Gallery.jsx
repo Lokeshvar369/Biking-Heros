@@ -24,8 +24,7 @@ export const Gallery = () => {
     <Box
       as="section"
       className="gallery"
-      px={{ base: "6vw", md: "8vw" }}
-      py={{ base: "75px", md: "105px" }}
+      px={"6vw"}
     >
       <SectionHeading
         kicker="Captured on the move"

@@ -20,8 +20,20 @@ export const App = () => {
         }
       >
         <Routes>
-          {routes.map((route) => (
-            <Route key={route.path} path={route.path} element={route.element} />
+          {routes.map((route, index) => (
+            <Route
+              key={route.path || `protected-${index}`}
+              path={route.path}
+              element={route.element}
+            >
+              {route.children?.map((child) => (
+                <Route
+                  key={child.path}
+                  path={child.path}
+                  element={child.element}
+                />
+              ))}
+            </Route>
           ))}
         </Routes>
       </Suspense>
@@ -29,6 +41,6 @@ export const App = () => {
       <Footer />
     </>
   );
-}
+};
 
 export default App;

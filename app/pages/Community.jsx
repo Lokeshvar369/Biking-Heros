@@ -4,8 +4,7 @@ export const Community = () => {
     <Box
       as="section"
       className="community  "
-      px={{ base: "6vw", md: "8vw" }}
-      py={{ base: "75px", md: "105px" }}
+      px={"6vw"}
       textAlign="center"
       bgGradient="linear(to-r,#0b0b0b,#171111)"
       borderTop="1px solid"

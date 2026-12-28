@@ -10,6 +10,7 @@ export const About = () => {
       as="section"
       className="about"
       bg="brand.panel"
+      px={"6vw"}
     >
       <Box display="flex" flexDirection="row" justifyContent="space-between">
         <Image
@@ -17,7 +18,6 @@ export const About = () => {
           alt="About BIKING HEROS"
           role="img"
           width="25%"
-          marginLeft="6%"
         />
         <VStack
           pr={"8%" }
