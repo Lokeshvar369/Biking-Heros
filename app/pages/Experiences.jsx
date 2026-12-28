@@ -28,8 +28,7 @@ export const Experiences = () => {
     <Box
       as="section"
       className="experiences"
-      px={{ base: "6vw", md: "8vw" }}
-      py={{ base: "75px", md: "105px" }}
+      px={"6vw"}
     >
       <SectionHeading
         kicker="More than miles"

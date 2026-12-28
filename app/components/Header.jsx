@@ -1,32 +1,48 @@
+import React from "react";
 import { Flex, Link, Text } from "@chakra-ui/react";
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
 
-const links = [
-  ["Our Story", "/about"],
-  ["Experiences", "/experiences"],
-  ["Journeys", "/rides"],
-  ["Gallery", "/gallery"],
-];
-
-const joinUsBtn = {
-  bg: "brand.transparent",
-  color: "white",
-  border: "1px solid",
-  borderColor: "brand.white",
-  borderRadius: "24px",
-  px: "12px",
-  py: "12px",
-  fontSize: "15px",
-  fontWeight: "semibold",
-  letterSpacing: ".12em",
-  _hover: {
-    bg: "brand.red",
-    borderColor: "brand.red",
-    color: "brand.white",
-  },
-};
+import { useAuth } from "../context/AuthContext";
 
 export const Header = () => {
+  const navigate = useNavigate();
+  const { user, isLoading, logout } = useAuth();
+
+  const links = [
+    ["Our Story", "/about"],
+    ["Experiences", "/experiences"],
+    ["Journeys", "/rides"],
+    ["Gallery", "/gallery"],
+  ];
+
+  const buttonStyle = {
+    bg: "brand.transparent",
+    color: "white",
+    border: "1px solid",
+    borderColor: "brand.white",
+    borderRadius: "24px",
+    px: "12px",
+    py: "12px",
+    fontSize: "15px",
+    fontWeight: "semibold",
+    letterSpacing: ".12em",
+    _hover: {
+      bg: "brand.red",
+      borderColor: "brand.red",
+      color: "brand.white",
+    },
+  };
+
+  const handleLogout = async (e) => {
+    e.preventDefault();
+
+    const success = await logout();
+
+    if (success) {
+      navigate("/", { replace: true });
+    }
+  };
+
   return (
     <Flex
       as="header"
@@ -66,21 +82,44 @@ export const Header = () => {
             fontSize="12px"
             letterSpacing=".13em"
             textTransform="uppercase"
-            color="#ddd"
+            color="brand.white"
             _hover={{ color: "brand.white" }}
           >
             {label}
           </Link>
         ))}
+
+        {user?.role === "ADMIN" && (
+          <Link
+            as={RouterLink}
+            to="/admin/dashboard"
+            fontSize="12px"
+            letterSpacing=".13em"
+            textTransform="uppercase"
+            color="brand.red"
+          >
+            Admin Dashboard
+          </Link>
+        )}
       </Flex>
 
       <Link
         as={RouterLink}
-        to="/community"
-        {...joinUsBtn}
+        to={user ? "/" : "/login"}
+        onClick={user ? handleLogout : undefined}
+        pointerEvents={isLoading ? "none" : "auto"}
+        opacity={isLoading ? 0.5 : 1}
+        {...buttonStyle}
       >
-        Join the Tribe ↗
+        {user ? "Logout" : "Login"}
       </Link>
+
+      {/* Will add the Logic in Someother place as of now not required*/}
+      {/*
+        <Link as={RouterLink} to="/community" {...buttonStyle}>
+          Join the Tribe ↗
+        </Link>
+      */}
     </Flex>
   );
 };
