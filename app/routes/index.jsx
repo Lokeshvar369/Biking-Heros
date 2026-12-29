@@ -11,6 +11,7 @@ const ForgotPassword = lazy(() => import("../pages/ForgotPassword"));
 const Gallery = lazy(() => import("../pages/Gallery"));
 const Home = lazy(() => import("../pages/Home"));
 const LoginForm = lazy(() => import("../pages/LoginForm"));
+const Profile = lazy(() => import("../pages/Profile"));
 const Rides = lazy(() => import("../pages/Rides"));
 const SignupForm = lazy(() => import("../pages/SignupForm"));
 const Store = lazy(() => import("../pages/Store"));
@@ -55,6 +56,10 @@ export const routes = [
   {
     path: "/store",
     element: <Store />
+  },
+  {
+    path: "/profile",
+    element: <Profile />
   },
   //Components
   {

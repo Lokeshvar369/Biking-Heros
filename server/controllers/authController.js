@@ -3,9 +3,7 @@ import crypto from "node:crypto";
 import nodemailer from "nodemailer";
 import bcrypt from "bcrypt";
 import prisma from "../config/prisma.js";
-
-const otpStore = new Map();
-const resetTokenStore = new Map();
+import supabase from "../config/supabase.js";
 
 const OTP_EXPIRY = 5 * 60 * 1000;
 const RESET_TOKEN_EXPIRY = 10 * 60 * 1000;
@@ -13,9 +11,20 @@ const MAX_OTP_ATTEMPTS = 5;
 const RESEND_COOLDOWN = 60 * 1000;
 const SESSION_EXPIRY = 7 * 24 * 60 * 60 * 1000;
 const SESSION_COOKIE_NAME = "biking_heros_session";
+const PROFILE_BUCKET = process.env.SUPABASE_PROFILE_BUCKET || "profile-images";
 
 const hashValue = (value) =>
   crypto.createHash("sha256").update(value).digest("hex");
+
+const compareHashes = (first, second) => {
+  const firstBuffer = Buffer.from(first, "hex");
+  const secondBuffer = Buffer.from(second, "hex");
+
+  return (
+    firstBuffer.length === secondBuffer.length &&
+    crypto.timingSafeEqual(firstBuffer, secondBuffer)
+  );
+};
 
 const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST,
@@ -43,6 +52,230 @@ const sendOtpEmail = async (email, otp) => {
       </div>
     `,
   });
+};
+
+const validateImageSignature = (buffer) => {
+  if (!buffer || buffer.length < 12) return false;
+
+  // JPEG
+  if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return true;
+  }
+
+  // PNG
+  if (
+    buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+  ) {
+    return true;
+  }
+
+  // WebP
+  if (
+    buffer.toString("ascii", 0, 4) === "RIFF" &&
+    buffer.toString("ascii", 8, 12) === "WEBP"
+  ) {
+    return true;
+  }
+
+  return false;
+};
+
+const getProfileImageUrl = (imagePath) => {
+  if (!imagePath) return null;
+
+  const { data } = supabase.storage
+    .from(PROFILE_BUCKET)
+    .getPublicUrl(imagePath);
+
+  return data.publicUrl;
+};
+
+const deleteProfileImage = async (imagePath) => {
+  if (!imagePath) return;
+
+  const { error } = await supabase.storage
+    .from(PROFILE_BUCKET)
+    .remove([imagePath]);
+
+  if (error) {
+    console.error("Profile image cleanup failed:", error.message);
+  }
+};
+
+export const updateProfile = async (req, res) => {
+  let uploadedImagePath = null;
+
+  try {
+    // 1. Validate the existing session
+    const sessionToken = req.cookies?.[SESSION_COOKIE_NAME];
+
+    if (!sessionToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in to update your profile.",
+      });
+    }
+
+    const tokenHash = hashValue(sessionToken);
+
+    const session = await prisma.session.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    });
+
+    if (!session || session.expiresAt <= new Date()) {
+      if (session) {
+        await prisma.session.deleteMany({
+          where: { id: session.id },
+        });
+      }
+
+      res.clearCookie(SESSION_COOKIE_NAME, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+      });
+
+      return res.status(401).json({
+        success: false,
+        message: "Your session has expired. Please log in again.",
+      });
+    }
+
+    const currentUser = session.user;
+
+    // 2. Validate editable fields
+    const fullName =
+      req.body.fullName !== undefined
+        ? String(req.body.fullName).trim()
+        : currentUser.fullName;
+
+    const username =
+      req.body.username !== undefined
+        ? String(req.body.username).trim().toLowerCase()
+        : currentUser.username;
+
+    if (!fullName || fullName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Full name must be between 1 and 100 characters.",
+      });
+    }
+
+    if (!/^[a-z0-9_.]{3,30}$/.test(username)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Username must contain 3-30 characters using letters, numbers, dots or underscores.",
+      });
+    }
+
+    // 3. Validate uploaded image
+    if (req.file && !validateImageSignature(req.file.buffer)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid image file.",
+      });
+    }
+
+    const removeImage = req.body.removeProfileImage === "true";
+
+    let profileImage = currentUser.profileImage;
+
+    // 4. Upload new profile image
+    if (req.file) {
+      const extensionMap = {
+        "image/jpeg": "jpg",
+        "image/png": "png",
+        "image/webp": "webp",
+      };
+
+      const extension = extensionMap[req.file.mimetype];
+
+      if (!extension) {
+        return res.status(400).json({
+          success: false,
+          message: "Unsupported image format.",
+        });
+      }
+
+      uploadedImagePath = `${currentUser.id}/${crypto.randomUUID()}.${extension}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(PROFILE_BUCKET)
+        .upload(uploadedImagePath, req.file.buffer, {
+          contentType: req.file.mimetype,
+          upsert: false,
+          cacheControl: "3600",
+        });
+
+      if (uploadError) {
+        throw uploadError;
+      }
+
+      profileImage = uploadedImagePath;
+    } else if (removeImage) {
+      profileImage = null;
+    }
+
+    // 5. Update database
+    const updatedUser = await prisma.user.update({
+      where: { id: currentUser.id },
+      data: {
+        fullName,
+        username,
+        profileImage,
+      },
+      select: {
+        id: true,
+        fullName: true,
+        username: true,
+        email: true,
+        role: true,
+        profileImage: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    // 6. Remove previous image after successful database update
+    if (
+      currentUser.profileImage &&
+      currentUser.profileImage !== profileImage &&
+      currentUser.profileImage.startsWith(`${currentUser.id}/`)
+    ) {
+      await deleteProfileImage(currentUser.profileImage);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Profile updated successfully.",
+      user: {
+        ...updatedUser,
+        profileImage: getProfileImageUrl(updatedUser.profileImage),
+      },
+    });
+  } catch (error) {
+    // Clean up newly uploaded image if database update fails
+    if (uploadedImagePath) {
+      await deleteProfileImage(uploadedImagePath);
+    }
+
+    console.error("Profile update error:", error);
+
+    if (error.code === "P2002") {
+      return res.status(409).json({
+        success: false,
+        message: "Username is already taken.",
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update profile. Please try again.",
+    });
+  }
 };
 
 // LOGIN
@@ -110,6 +343,8 @@ export const login = async (req, res) => {
         username: user.username,
         email: user.email,
         role: user.role,
+        profileImage: getProfileImageUrl(user.profileImage),
+        createdAt: user.createdAt,
       },
     });
   } catch (error) {
@@ -174,6 +409,9 @@ export const getCurrentUser = async (req, res) => {
         username: session.user.username,
         email: session.user.email,
         role: session.user.role,
+        profileImage: getProfileImageUrl(session.user.profileImage),
+        createdAt: session.user.createdAt,
+        updatedAt: session.user.updatedAt,
       },
     });
   } catch (error) {
@@ -224,12 +462,15 @@ export const logout = async (req, res) => {
 export const signup = async (req, res) => {
   try {
     const fullName = String(req.body.fullName || "").trim();
+
     const username = String(req.body.username || "")
       .trim()
       .toLowerCase();
+
     const email = String(req.body.email || "")
       .trim()
       .toLowerCase();
+
     const password = String(req.body.password || "");
 
     if (!fullName || !username || !email || !password) {
@@ -346,9 +587,16 @@ export const sendOtp = async (req, res) => {
       });
     }
 
-    const existing = otpStore.get(username);
+    const existing = await prisma.passwordReset.findUnique({
+      where: { userId: user.id },
+    });
 
-    if (existing && Date.now() - existing.createdAt < RESEND_COOLDOWN) {
+    const now = new Date();
+
+    if (
+      existing?.otpSentAt &&
+      now.getTime() - existing.otpSentAt.getTime() < RESEND_COOLDOWN
+    ) {
       return res.status(429).json({
         success: false,
         message: "Please wait before requesting another OTP.",
@@ -357,17 +605,27 @@ export const sendOtp = async (req, res) => {
 
     const otp = crypto.randomInt(100000, 1000000).toString();
 
+    // Send email before storing the new OTP.
     await sendOtpEmail(email, otp);
 
-    otpStore.set(username, {
-      email,
-      otpHash: hashValue(otp),
-      createdAt: Date.now(),
-      expiresAt: Date.now() + OTP_EXPIRY,
-      attempts: 0,
+    await prisma.passwordReset.upsert({
+      where: { userId: user.id },
+      create: {
+        userId: user.id,
+        otpHash: hashValue(otp),
+        otpExpiresAt: new Date(now.getTime() + OTP_EXPIRY),
+        otpAttempts: 0,
+        otpSentAt: now,
+      },
+      update: {
+        otpHash: hashValue(otp),
+        otpExpiresAt: new Date(now.getTime() + OTP_EXPIRY),
+        otpAttempts: 0,
+        otpSentAt: now,
+        resetTokenHash: null,
+        resetTokenExpiresAt: null,
+      },
     });
-
-    resetTokenStore.delete(username);
 
     return res.json({
       success: true,
@@ -384,68 +642,159 @@ export const sendOtp = async (req, res) => {
 };
 
 // VERIFY OTP
-export const verifyOtp = (req, res) => {
-  const username = String(req.body.username || "")
-    .trim()
-    .toLowerCase();
+export const verifyOtp = async (req, res) => {
+  try {
+    const username = String(req.body.username || "")
+      .trim()
+      .toLowerCase();
 
-  const email = String(req.body.email || "")
-    .trim()
-    .toLowerCase();
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
 
-  const otp = String(req.body.otp || "").trim();
+    const otp = String(req.body.otp || "").trim();
 
-  const record = otpStore.get(username);
+    if (!username || !email || !/^\d{6}$/.test(otp)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please provide valid verification details.",
+      });
+    }
 
-  if (!record || record.email !== email) {
-    return res.status(400).json({
+    const user = await prisma.user.findFirst({
+      where: { username, email },
+    });
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP verification request.",
+      });
+    }
+
+    const record = await prisma.passwordReset.findUnique({
+      where: { userId: user.id },
+    });
+
+    if (!record?.otpHash || !record.otpExpiresAt) {
+      return res.status(400).json({
+        success: false,
+        message: "Please request a new OTP.",
+      });
+    }
+
+    const now = new Date();
+
+    if (now > record.otpExpiresAt) {
+      await prisma.passwordReset.delete({
+        where: { userId: user.id },
+      });
+
+      return res.status(400).json({
+        success: false,
+        message: "OTP expired. Please request a new one.",
+      });
+    }
+
+    if (record.otpAttempts >= MAX_OTP_ATTEMPTS) {
+      await prisma.passwordReset.delete({
+        where: { userId: user.id },
+      });
+
+      return res.status(429).json({
+        success: false,
+        message: "Too many attempts. Please request a new OTP.",
+      });
+    }
+
+    // Persist the attempt before evaluating the supplied OTP.
+    const updatedRecord = await prisma.passwordReset.update({
+      where: { userId: user.id },
+      data: {
+        otpAttempts: { increment: 1 },
+      },
+    });
+
+    if (!compareHashes(hashValue(otp), record.otpHash)) {
+      if (updatedRecord.otpAttempts >= MAX_OTP_ATTEMPTS) {
+        await prisma.passwordReset.deleteMany({
+          where: { userId: user.id },
+        });
+
+        return res.status(429).json({
+          success: false,
+          message: "Too many attempts. Please request a new OTP.",
+        });
+      }
+
+      return res.status(400).json({
+        success: false,
+        message: "Invalid OTP. Please try again.",
+      });
+    }
+
+    const resetToken = crypto.randomBytes(32).toString("hex");
+
+    await prisma.passwordReset.update({
+      where: { userId: user.id },
+      data: {
+        otpHash: null,
+        otpExpiresAt: null,
+        otpAttempts: 0,
+        resetTokenHash: hashValue(resetToken),
+        resetTokenExpiresAt: new Date(Date.now() + RESET_TOKEN_EXPIRY),
+      },
+    });
+
+    return res.json({
+      success: true,
+      resetToken,
+      message: "OTP verified successfully.",
+    });
+  } catch (error) {
+    console.error("OTP verification error:", error);
+
+    return res.status(500).json({
       success: false,
-      message: "Please request a new OTP.",
+      message: "Unable to verify OTP. Please try again later.",
     });
   }
+};
 
-  if (Date.now() > record.expiresAt) {
-    otpStore.delete(username);
+// Update Passwrod
+const updateUserPassword = async ({
+  userId,
+  password,
+  keepSessionTokenHash = null,
+  clearPasswordReset = false,
+}) => {
+  const passwordHash = await bcrypt.hash(password, 12);
 
-    return res.status(400).json({
-      success: false,
-      message: "OTP expired. Please request a new one.",
-    });
+  const operations = [
+    prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    }),
+
+    prisma.session.deleteMany({
+      where: {
+        userId,
+        ...(keepSessionTokenHash
+          ? { tokenHash: { not: keepSessionTokenHash } }
+          : {}),
+      },
+    }),
+  ];
+
+  if (clearPasswordReset) {
+    operations.push(
+      prisma.passwordReset.deleteMany({
+        where: { userId },
+      }),
+    );
   }
 
-  if (record.attempts >= MAX_OTP_ATTEMPTS) {
-    otpStore.delete(username);
-
-    return res.status(429).json({
-      success: false,
-      message: "Too many attempts. Please request a new OTP.",
-    });
-  }
-
-  record.attempts += 1;
-
-  if (hashValue(otp) !== record.otpHash) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid OTP. Please try again.",
-    });
-  }
-
-  otpStore.delete(username);
-
-  const resetToken = crypto.randomBytes(32).toString("hex");
-
-  resetTokenStore.set(username, {
-    email,
-    tokenHash: hashValue(resetToken),
-    expiresAt: Date.now() + RESET_TOKEN_EXPIRY,
-  });
-
-  return res.json({
-    success: true,
-    resetToken,
-    message: "OTP verified successfully.",
-  });
+  await prisma.$transaction(operations);
 };
 
 // COMPLETE PASSWORD RESET
@@ -476,17 +825,32 @@ export const completePasswordReset = async (req, res) => {
       });
     }
 
-    const record = resetTokenStore.get(username);
+    const user = await prisma.user.findFirst({
+      where: { username, email },
+    });
 
-    if (!record || record.email !== email) {
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "Account not found.",
+      });
+    }
+
+    const record = await prisma.passwordReset.findUnique({
+      where: { userId: user.id },
+    });
+
+    if (!record?.resetTokenHash || !record.resetTokenExpiresAt) {
       return res.status(400).json({
         success: false,
         message: "Invalid password reset session.",
       });
     }
 
-    if (Date.now() > record.expiresAt) {
-      resetTokenStore.delete(username);
+    if (new Date() > record.resetTokenExpiresAt) {
+      await prisma.passwordReset.deleteMany({
+        where: { userId: user.id },
+      });
 
       return res.status(400).json({
         success: false,
@@ -494,42 +858,18 @@ export const completePasswordReset = async (req, res) => {
       });
     }
 
-    const suppliedHash = Buffer.from(hashValue(resetToken), "hex");
-    const storedHash = Buffer.from(record.tokenHash, "hex");
-
-    if (!crypto.timingSafeEqual(suppliedHash, storedHash)) {
+    if (!compareHashes(hashValue(resetToken), record.resetTokenHash)) {
       return res.status(400).json({
         success: false,
         message: "Invalid reset session.",
       });
     }
 
-    const user = await prisma.user.findFirst({
-      where: { username, email },
+    await updateUserPassword({
+      userId: user.id,
+      password,
+      clearPasswordReset: true,
     });
-
-    if (!user) {
-      resetTokenStore.delete(username);
-
-      return res.status(404).json({
-        success: false,
-        message: "Account not found.",
-      });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 12);
-
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash },
-      }),
-      prisma.session.deleteMany({
-        where: { userId: user.id },
-      }),
-    ]);
-
-    resetTokenStore.delete(username);
 
     return res.json({
       success: true,
@@ -541,6 +881,93 @@ export const completePasswordReset = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Unable to reset password. Please try again later.",
+    });
+  }
+};
+
+// Update / Change Password
+export const changePassword = async (req, res) => {
+  try {
+    const currentPassword = String(req.body.currentPassword || "");
+    const newPassword = String(req.body.newPassword || "");
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: "All password fields are required.",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain at least 8 characters.",
+      });
+    }
+
+    const sessionToken = req.cookies?.[SESSION_COOKIE_NAME];
+
+    if (!sessionToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Please log in to change your password.",
+      });
+    }
+
+    const tokenHash = hashValue(sessionToken);
+
+    const session = await prisma.session.findUnique({
+      where: { tokenHash },
+      include: { user: true },
+    });
+
+    if (!session || session.expiresAt <= new Date()) {
+      return res.status(401).json({
+        success: false,
+        message: "Your session has expired. Please log in again.",
+      });
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      currentPassword,
+      session.user.passwordHash,
+    );
+
+    if (!isPasswordValid) {
+      return res.status(400).json({
+        success: false,
+        message: "Current password is incorrect.",
+      });
+    }
+
+    const isSamePassword = await bcrypt.compare(
+      newPassword,
+      session.user.passwordHash,
+    );
+
+    if (isSamePassword) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be different from your current password.",
+      });
+    }
+
+    await updateUserPassword({
+      userId: session.userId,
+      password: newPassword,
+      keepSessionTokenHash: tokenHash,
+    });
+
+    return res.json({
+      success: true,
+      message: "Password updated successfully.",
+    });
+  } catch (error) {
+    console.error("Change password error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update password. Please try again later.",
     });
   }
 };
