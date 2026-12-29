@@ -20,6 +20,8 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.use("/auth", authRoutes);
+
 // Authentication routes
 app.use("/auth", authRoutes);
 
@@ -42,4 +44,6 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-export const handler = serverless(app);
+export const handler = serverless(app, {
+  basePath: "/.netlify/functions/api",
+});
