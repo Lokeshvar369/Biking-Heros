@@ -11,6 +11,15 @@ app.set("trust proxy", 1);
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
+// Normalize API paths for Netlify redirects
+app.use((req, res, next) => {
+  if (req.url === "/api" || req.url.startsWith("/api/")) {
+    req.url = req.url.replace(/^\/api(?=\/|$)/, "") || "/";
+  }
+
+  next();
+});
+
 // Health check
 app.get("/health", (_req, res) => {
   res.status(200).json({
@@ -34,7 +43,7 @@ app.use((req, res) => {
   });
 });
 
-// Centralized error handling
+// Error handler
 app.use((err, _req, res, _next) => {
   console.error("Server error:", err);
 
