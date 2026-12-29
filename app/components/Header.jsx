@@ -89,6 +89,20 @@ export const Header = () => {
           </Link>
         ))}
 
+        {user && (
+          <Link
+            as={RouterLink}
+            to="/profile"
+            fontSize="12px"
+            letterSpacing=".13em"
+            textTransform="uppercase"
+            color="brand.white"
+            _hover={{ color: "brand.red" }}
+          >
+            My Profile
+          </Link>
+        )}
+
         {user?.role === "ADMIN" && (
           <Link
             as={RouterLink}
