@@ -43,4 +43,6 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-export const handler = serverless(app);
+export const handler = serverless(app, {
+  basePath: "/.netlify/functions/api",
+});
