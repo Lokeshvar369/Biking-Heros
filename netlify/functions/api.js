@@ -23,10 +23,13 @@ app.get("/health", (_req, res) => {
 // Authentication routes
 app.use("/auth", authRoutes);
 
-app.use((_req, res) => {
+app.use((req, res) => {
   res.status(404).json({
     success: false,
     message: "API endpoint not found",
+    path: req.path,
+    originalUrl: req.originalUrl,
+    url: req.url,
   });
 });
 
