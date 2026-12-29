@@ -7,11 +7,14 @@
 [functions]
   node_bundler = "esbuild"
 
+# API requests must always go to the backend function
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/api/:splat"
   status = 200
+  force = true
 
+# React frontend fallback
 [[redirects]]
   from = "/*"
   to = "/index.html"
