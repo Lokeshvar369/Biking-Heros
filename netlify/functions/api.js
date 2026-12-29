@@ -20,11 +20,10 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.use("/auth", authRoutes);
-
 // Authentication routes
 app.use("/auth", authRoutes);
 
+// API not-found handler
 app.use((req, res) => {
   res.status(404).json({
     success: false,
@@ -35,6 +34,7 @@ app.use((req, res) => {
   });
 });
 
+// Centralized error handling
 app.use((err, _req, res, _next) => {
   console.error("Server error:", err);
 
