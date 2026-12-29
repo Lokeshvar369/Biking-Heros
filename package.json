@@ -33,7 +33,7 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "esbuild": "^0.25.0",
+    "esbuild": "^0.25.12",
     "netlify-cli": "^27.33.0",
     "prisma": "^7.10.1"
   }
