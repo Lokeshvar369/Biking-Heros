@@ -6,15 +6,13 @@ import authRoutes from "../../server/routes/authRoutes.js";
 const app = express();
 
 app.disable("x-powered-by");
-
-// Trust the immediate proxy (Netlify)
 app.set("trust proxy", 1);
 
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
 // Health check
-app.get("/api/health", (_req, res) => {
+app.get("/health", (_req, res) => {
   res.status(200).json({
     success: true,
     message: "Biking Heros API is running",
@@ -23,17 +21,15 @@ app.get("/api/health", (_req, res) => {
 });
 
 // Authentication routes
-app.use("/api/auth", authRoutes);
+app.use("/auth", authRoutes);
 
-// API not-found handler
-app.use("/api", (_req, res) => {
+app.use((_req, res) => {
   res.status(404).json({
     success: false,
     message: "API endpoint not found",
   });
 });
 
-// Error handler
 app.use((err, _req, res, _next) => {
   console.error("Server error:", err);
 
