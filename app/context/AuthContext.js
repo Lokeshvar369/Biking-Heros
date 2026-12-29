@@ -17,6 +17,11 @@ export const AuthProvider = ({ children }) => {
       const response = await fetch("/api/auth/me", {
         method: "GET",
         credentials: "include",
+        cache: "no-store",
+        headers: {
+          "Cache-Control": "no-cache",
+          Pragma: "no-cache",
+        },
       });
 
       if (!response.ok) {
