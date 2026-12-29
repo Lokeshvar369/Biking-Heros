@@ -6,7 +6,7 @@ const adminData = [
   { username: "Bharadwaj Banti", designation: "Admin" },
   { username: "Lokeshvar", designation: "Admin" },
   { username: "Uday Kumar", designation: "Admin" },
-  { username: "Karthik", designation: "Thinks as Admin but not" },
+  { username: "Karthik", designation: "Admin" },
 ];
 
 export const AdminDashboard = () => {
